@@ -1,0 +1,23 @@
+# TDK Investment Simulation – Python függőségek
+#
+# Telepítés:
+#   pip install -r requirements.txt
+#
+# Futtatás (a projekt gyökeréből):
+#   python main.py
+
+# --- Adatkezelés és elemzés ---
+pandas>=2.0
+numpy>=1.24
+
+# --- Pénzügyi adatok ---
+yfinance>=0.2.40
+
+# --- Validáció (strukturált LLM kimenet) ---
+pydantic>=2.0
+
+# --- AI interfész (OpenAI SDK, base_url átírásával Groq/OpenRouter-hez is) ---
+openai>=1.30
+
+# --- Környezeti változók (.env kezelése) ---
+python-dotenv>=1.0
