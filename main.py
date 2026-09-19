@@ -157,6 +157,8 @@ def run_simulation() -> dict[str, dict[str, float]]:
                 asset_units=portfolio.asset_units,
                 ai_reasoning=decision.reasoning_for_user,
                 contributed=total_contributed,
+                target_asset=decision.target_asset,
+                current_price=current_price,
             )
 
         # --- Kiértékelés és mentés ---

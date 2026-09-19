@@ -30,6 +30,8 @@ class SimulationReporter:
         asset_units: float,
         ai_reasoning: str,
         contributed: float,
+        target_asset: str,
+        current_price: float,
     ) -> None:
         """Egy havi lépés eredményét hozzáfűzi az előzményekhez.
 
@@ -42,6 +44,9 @@ class SimulationReporter:
             ai_reasoning: Az AI döntéséhez tartozó indoklás szövege.
             contributed: Az adott hónapig halmozottan befizetett tőke USD-ban
                 (induló tőke + összes eddigi DCA).
+            target_asset: Az AI által az adott hónapban választott eszköz
+                ticker-je (pl. "VWCE" vagy "CASH").
+            current_price: Az adott hónapban érvényes egységár USD-ban.
         """
         self.history.append(
             {
@@ -52,6 +57,8 @@ class SimulationReporter:
                 "Asset_Units": asset_units,
                 "AI_Reasoning": ai_reasoning,
                 "Contributed": contributed,
+                "Target_Asset": target_asset,
+                "Current_Price": current_price,
             }
         )
 
