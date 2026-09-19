@@ -203,7 +203,10 @@ def calculate_performance_metrics(history_df: pd.DataFrame) -> dict[str, float]:
 
     Returns:
         Az alábbi kulcsokat tartalmazó szótár:
-            - ``total_return_pct``: Teljes hozam százalékban.
+            - ``total_return_pct``: Teljes hozam százalékban. Ha a bemeneten
+              elérhető a ``Contributed`` oszlop (halmozott befizetett tőke),
+              akkor a hozam a befizetett tőkéhez mérve számolódik; egyébként
+              az első megfigyelt portfólióértékhez képest.
             - ``cagr_pct``: Összetett éves növekedési ráta százalékban.
             - ``max_drawdown_pct``: Legnagyobb visszaesés százalékban
               (nem pozitív érték).
@@ -232,9 +235,17 @@ def calculate_performance_metrics(history_df: pd.DataFrame) -> dict[str, float]:
         return empty_result
 
     # Időrendbe tesszük és tisztítjuk a bemenetet.
-    df = history_df.loc[:, ["Date", "Total_Value"]].copy()
+    # A halmozott befizetés (Contributed) opcionális, ezért csak akkor vesszük be,
+    # ha a bemeneti DataFrame tartalmazza.
+    columns = ["Date", "Total_Value"]
+    if "Contributed" in history_df.columns:
+        columns.append("Contributed")
+    df = history_df.loc[:, columns].copy()
     df["Date"] = pd.to_datetime(df["Date"], errors="coerce")
     df["Total_Value"] = pd.to_numeric(df["Total_Value"], errors="coerce")
+    if "Contributed" in df.columns:
+        df["Contributed"] = pd.to_numeric(df["Contributed"], errors="coerce")
+        df["Contributed"] = df["Contributed"].ffill().bfill()
     df = df.dropna(subset=["Date", "Total_Value"]).sort_values("Date")
 
     if df.empty:
@@ -244,8 +255,17 @@ def calculate_performance_metrics(history_df: pd.DataFrame) -> dict[str, float]:
     if values.size < 2 or values[0] <= 0.0:
         return empty_result
 
-    # --- Teljes hozam ---
-    total_return = (values[-1] / values[0]) - 1.0
+    # --- Teljes hozam: a végérték és a befizetett tőke viszonya ---
+    # Ha ismert a halmozott befizetés, a hozamot ahhoz mérjük; egyébként az
+    # első megfigyelt portfólióértékhez képest számolunk.
+    if "Contributed" in df.columns:
+        total_contributed = float(df["Contributed"].iloc[-1])
+        if total_contributed > 0.0:
+            total_return = (values[-1] - total_contributed) / total_contributed
+        else:
+            total_return = 0.0
+    else:
+        total_return = (values[-1] / values[0]) - 1.0
 
     # --- CAGR: az eltelt időt a dátumokból becsüljük ---
     elapsed_days = (df["Date"].iloc[-1] - df["Date"].iloc[0]).days

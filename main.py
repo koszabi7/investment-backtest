@@ -110,6 +110,8 @@ def run_simulation() -> dict[str, dict[str, float]]:
 
         portfolio = Portfolio(initial_capital=profile.kezdeti_toke)
         reporter = SimulationReporter()
+        # A teljes hozamhoz a halmozott befizetést nyilván kell tartani.
+        total_contributed = profile.kezdeti_toke
 
         # --- Időhurok: hónapról hónapra ---
         for _, row in prices.iterrows():
@@ -137,6 +139,7 @@ def run_simulation() -> dict[str, dict[str, float]]:
                 current_price=current_price,
                 monthly_dca_amount=profile.havi_befizetes,
             )
+            total_contributed += profile.havi_befizetes
 
             # 4) Az AI által kért allokáció végrehajtása (profilkorlátok közé vágva).
             target_ratio = _resolve_target_invested_ratio(decision, profile)
@@ -153,6 +156,7 @@ def run_simulation() -> dict[str, dict[str, float]]:
                 cash=portfolio.cash,
                 asset_units=portfolio.asset_units,
                 ai_reasoning=decision.reasoning_for_user,
+                contributed=total_contributed,
             )
 
         # --- Kiértékelés és mentés ---

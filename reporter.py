@@ -29,6 +29,7 @@ class SimulationReporter:
         cash: float,
         asset_units: float,
         ai_reasoning: str,
+        contributed: float,
     ) -> None:
         """Egy havi lépés eredményét hozzáfűzi az előzményekhez.
 
@@ -39,6 +40,8 @@ class SimulationReporter:
             cash: A szabad készpénz USD-ban.
             asset_units: A birtokolt eszköz darabszáma.
             ai_reasoning: Az AI döntéséhez tartozó indoklás szövege.
+            contributed: Az adott hónapig halmozottan befizetett tőke USD-ban
+                (induló tőke + összes eddigi DCA).
         """
         self.history.append(
             {
@@ -48,6 +51,7 @@ class SimulationReporter:
                 "Cash": cash,
                 "Asset_Units": asset_units,
                 "AI_Reasoning": ai_reasoning,
+                "Contributed": contributed,
             }
         )
 
