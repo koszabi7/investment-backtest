@@ -1,7 +1,15 @@
 # TDK Investment Simulation – Python függőségek
 #
-# Telepítés:
-#   pip3 install -r requirements.txt
+# Telepítés (ajánlott, projekt-szintű virtuális környezetbe):
+#   python3 -m venv .venv && source .venv/bin/activate
+#   python -m pip install -r requirements.txt
+#
+# Vagy a rendszer Pythonjához kötve (FIGYELEM: a sima "pip3" gyakran más
+# interpreterhez telepít, ezért a "python3 -m pip" alak használandó):
+#   python3 -m pip install -r requirements.txt
+#
+# Futtatás (venv aktiválás után):
+#   python main.py
 
 # --- Adatkezelés és elemzés ---
 pandas>=2.0

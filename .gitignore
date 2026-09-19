@@ -1,1 +1,17 @@
 .aider*
+# --- Python virtuális környezet ---
+.venv/
+venv/
+env/
+
+# --- Python gyorsítótár és build termékek ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# --- Környezeti változók / titkos kulcsok ---
+.env
+
+# --- macOS ---
+.DS_Store
