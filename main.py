@@ -113,7 +113,6 @@ def run_simulation() -> dict[str, dict[str, float]]:
 
         # --- Időhurok: hónapról hónapra ---
         for _, row in prices.iterrows():
-            timestamp = row["Date"].timestamp()  # type: ignore[union-attr]
             current_price = float(row["Close"])
 
             # A dátum stringként és komponensekre bontva is kell.
