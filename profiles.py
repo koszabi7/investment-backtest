@@ -135,14 +135,14 @@ BASELINE_PROFILE: InvestmentProfile = InvestmentProfile(
 
 # 2) Kísérlet 1 (Core-Satellite + teljes időzítés):
 #    80% ETF / 20% aktív részvény; az ETF láb maximum 20% készpénzbe mozgatható,
-#    legfeljebb 3 hónapos halasztással.
+#    legfeljebb 5 egymást követő hónapos halasztással.
 KISERLET_1_PROFILE: InvestmentProfile = InvestmentProfile(
     nev="Kísérlet 1 (Core-Satellite + teljes időzítés)",
     kezdeti_toke=0.0,
     havi_befizetes=400.0,
     megengedett_max_keszpenz_arany=0.20,
     idozites_engedelyezve=True,
-    halasztas_engedelyezve_honap=3,
+    halasztas_engedelyezve_honap=5,
     etf_min_arany=0.60,
     etf_max_arany=0.80,
     reszveny_min_arany=0.20,

@@ -28,10 +28,13 @@ class SimulationReporter:
         total_value: float,
         cash: float,
         asset_units: float,
+        invested_ratio: float,
         ai_reasoning: str,
+        timing_reason: str,
         contributed: float,
         target_asset: str,
         current_price: float,
+        months_deferred: int,
     ) -> None:
         """Egy havi lépés eredményét hozzáfűzi az előzményekhez.
 
@@ -41,12 +44,17 @@ class SimulationReporter:
             total_value: A portfólió összértéke USD-ban.
             cash: A szabad készpénz USD-ban.
             asset_units: A birtokolt eszköz darabszáma.
+            invested_ratio: A hónap végére kialakult tényleges befektetési
+                arány (eszközérték / összérték).
             ai_reasoning: Az AI döntéséhez tartozó indoklás szövege.
+            timing_reason: Az időzítési döntés emberi olvasásra szánt indoklása.
             contributed: Az adott hónapig halmozottan befizetett tőke USD-ban
                 (induló tőke + összes eddigi DCA).
             target_asset: Az AI által az adott hónapban választott eszköz
                 ticker-je (pl. "VWCE" vagy "CASH").
             current_price: Az adott hónapban érvényes egységár USD-ban.
+            months_deferred: Az egybefüggő, csak készpénzgyűjtéssel töltött
+                hónapok száma a döntés után.
         """
         self.history.append(
             {
@@ -55,10 +63,13 @@ class SimulationReporter:
                 "Total_Value": total_value,
                 "Cash": cash,
                 "Asset_Units": asset_units,
+                "Invested_Ratio": invested_ratio,
                 "AI_Reasoning": ai_reasoning,
+                "Timing_Reason": timing_reason,
                 "Contributed": contributed,
                 "Target_Asset": target_asset,
                 "Current_Price": current_price,
+                "Months_Deferred": months_deferred,
             }
         )
 

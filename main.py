@@ -5,9 +5,9 @@ Ez a modul köti össze az adatkezelést (`data_manager`), a pénzügyi motort
 (`config`), a profilokat (`profiles`) és az eredményrögzítést (`reporter`).
 
 Fontos: a `Portfolio` osztály egyszerre egyetlen eszközt kezel, ezért az AI
-`invested_ratio`-ját a profil *összesített* (ETF + aktív részvény)
-befektetési korlátai közé szorítjuk. A halasztás (`halasztas_engedelyezve_honap`)
-üzleti logikája egy későbbi fázis feladata.
+`invested_ratio`-ját a profil *összesített* (ETF + aktív részvény) befektetési
+sávjába szorítjuk. A piacra lépés időzítését (halasztás, a felhalmozott
+készpénz befektetése) a `timing.TimingController` végzi.
 """
 
 from __future__ import annotations
@@ -19,6 +19,7 @@ from portfolio_math import Portfolio, calculate_performance_metrics
 from profiles import InvestmentProfile
 from reporter import SimulationReporter
 from schemas import PortfolioDecision
+from timing import TimingController
 
 import config
 import data_manager
@@ -31,41 +32,52 @@ logger = logging.getLogger(__name__)
 TICKER: str = "VWCE.DE"
 
 
-def _resolve_target_invested_ratio(
-    decision: PortfolioDecision,
-    profile: InvestmentProfile,
-) -> float:
-    """Az AI döntését a profil allokációs korlátai közé szorítja.
+def _resolve_invested_band(profile: InvestmentProfile) -> tuple[float, float]:
+    """A profil befektetési arányának [minimum, maximum] sávját adja vissza.
 
-    A `Portfolio` egyszerre egy eszközt kezel, ezért az összesített
-    befektetési arányt a következő intervallumra vágjuk:
-
-        [etf_min_arany + reszveny_min_arany,
-         min(etf_max_arany + reszveny_max_arany,
-             1.0 - megengedett_max_keszpenz_arany)]
+    A sáv az "időzítés nélküli" állapotra vonatkozik:
+        - a minimumot az eszköz-minimumok és a megengedett maximális
+          készpénzarány együtt adják (legalább ennyit be kell fektetni);
+        - a maximum az eszköz-maximumok összege (legfeljebb 100%).
 
     Args:
-        decision: Az AI által javasolt döntés.
         profile: Az aktuális befektetői profil.
 
     Returns:
-        A végrehajtandó, 0.0 és 1.0 közé eső befektetési arány.
+        A (min_invested, max_invested) páros, ahol 0.0 <= min <= max <= 1.0.
     """
-    min_invested = profile.etf_min_arany + profile.reszveny_min_arany
-    max_invested_assets = min(profile.etf_max_arany + profile.reszveny_max_arany, 1.0)
-    max_invested_cash = 1.0 - profile.megengedett_max_keszpenz_arany
-    max_invested = min(max_invested_assets, max_invested_cash)
+    min_assets = profile.etf_min_arany + profile.reszveny_min_arany
+    min_cash_implied = 1.0 - profile.megengedett_max_keszpenz_arany
+    min_invested = max(min_assets, min_cash_implied)
+    max_invested = min(profile.etf_max_arany + profile.reszveny_max_arany, 1.0)
 
-    # Ha a korlátok ellentmondanának, óvatosan a minimumot vesszük alapul.
+    # Ha a korlátok ellentmondanának, a maximumot tekintjük irányadónak.
     if min_invested > max_invested:
         logger.warning(
             "A(z) '%s' profil allokációs korlátai ellentmondanak; "
-            "a minimum arányt használjuk.",
+            "a maximum arányt használjuk felső korlátként.",
             profile.nev,
         )
-        max_invested = min_invested
+        min_invested = max_invested
 
-    return max(min_invested, min(decision.invested_ratio, max_invested))
+    return min_invested, max_invested
+
+
+def _resolve_requested_ratio(
+    decision: PortfolioDecision,
+    band: tuple[float, float],
+) -> float:
+    """Az AI által kért befektetési arányt a profil sávjába szorítja.
+
+    Args:
+        decision: Az AI által javasolt döntés.
+        band: A profil (minimum, maximum) befektetési sávja.
+
+    Returns:
+        A sávba szorított befektetési arány.
+    """
+    min_ratio, max_ratio = band
+    return max(min_ratio, min(decision.invested_ratio, max_ratio))
 
 
 def _safe_filename(profile_name: str) -> str:
@@ -110,12 +122,17 @@ def run_simulation() -> dict[str, dict[str, float]]:
 
         portfolio = Portfolio(initial_capital=profile.kezdeti_toke)
         reporter = SimulationReporter()
+        timing = TimingController(profile)
+        invested_band = _resolve_invested_band(profile)
         # A teljes hozamhoz a halmozott befizetést nyilván kell tartani.
         total_contributed = profile.kezdeti_toke
+        # Az időzítési jelzés kizárólag a már megfigyelt árakat látja.
+        price_history: list[float] = []
 
         # --- Időhurok: hónapról hónapra ---
         for _, row in prices.iterrows():
             current_price = float(row["Close"])
+            price_history.append(current_price)
 
             # A dátum stringként és komponensekre bontva is kell.
             date_str = row["Date"].strftime("%Y-%m-%d")
@@ -141,24 +158,46 @@ def run_simulation() -> dict[str, dict[str, float]]:
             )
             total_contributed += profile.havi_befizetes
 
-            # 4) Az AI által kért allokáció végrehajtása (profilkorlátok közé vágva).
-            target_ratio = _resolve_target_invested_ratio(decision, profile)
+            # 4) Időzítési döntés: befektetünk, halasztunk, vagy a felhalmozott
+            #    készpénzt fektetjük be?
+            requested_ratio = _resolve_requested_ratio(decision, invested_band)
+            asset_value = portfolio.asset_units * current_price
+            timing_decision = timing.decide(
+                requested_ratio=requested_ratio,
+                max_ratio=invested_band[1],
+                total_value=portfolio.total_value,
+                asset_value=asset_value,
+                monthly_dca=profile.havi_befizetes,
+                prices=price_history,
+            )
+            logger.info("[%s] %s – %s", profile.nev, date_str, timing_decision.reason)
+
+            # 5) Az allokáció végrehajtása az időzítéssel meghatározott aránnyal.
             portfolio.execute_allocation(
-                target_invested_ratio=target_ratio,
+                target_invested_ratio=timing_decision.target_invested_ratio,
                 current_price=current_price,
             )
 
-            # 5) Az állapot rögzítése.
+            # 6) Az állapot rögzítése.
+            executed_asset_value = portfolio.asset_units * current_price
+            executed_ratio = (
+                executed_asset_value / portfolio.total_value
+                if portfolio.total_value > 0.0
+                else 0.0
+            )
             reporter.record_step(
                 date=date_str,
                 profile_name=profile.nev,
                 total_value=portfolio.total_value,
                 cash=portfolio.cash,
                 asset_units=portfolio.asset_units,
+                invested_ratio=executed_ratio,
                 ai_reasoning=decision.reasoning_for_user,
+                timing_reason=timing_decision.reason,
                 contributed=total_contributed,
                 target_asset=decision.target_asset,
                 current_price=current_price,
+                months_deferred=timing_decision.months_deferred,
             )
 
         # --- Kiértékelés és mentés ---
