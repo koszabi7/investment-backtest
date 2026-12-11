@@ -1,0 +1,30 @@
+# Az 5.-ig tartó rács (grid_hf8b, Llama-3.1-8B, 27 kombináció) legjobb
+# éves hozamú beállítása: cash10_llm025_def02.
+#   8B eredmény: 19,197% éves hozam vs. baseline 19,269% (−0,071 pp),
+#                Sharpe 1,160 vs. 1,167, átl. készpénz 0,57%.
+# Cél: ugyanezt a EGYETLEN kombinációt lefuttatni a jobb (70B) modellel.
+#
+# Futtatás (a projekt gyökeréből):
+#   ./scripts/run_grid.sh grid_best.yaml
+# Ellenőrzés futtatás nélkül:
+#   .venv/bin/python scripts/run_grid.py --grid grid_best.yaml --list
+# Kimenet: runs/grid_grid_best_cloud/ (summary.csv, combos/, results/)
+#
+# backend: cloud → a .env LLM_PROFILE/LLM_BASE_URL/LLM_MODEL értékei számítanak
+# (jelenleg a "simulation" profil: Meta-Llama-3-70B-Instruct). Futtatás előtt
+# ellenőrizd a .env-ben, hogy a modell a 70B-é legyen!
+backend: cloud
+
+# Az időszak MEGEGYEZIK a 8B-rács időszakával (a Llama 3.1 kiadása, 2024-07-23
+# utáni első hétfő), hogy a két modell eredménye közvetlenül összevethető legyen.
+# Ha a Llama-3-70B saját időszakán (2024-05-01-től) akarsz futtatni, mint a
+# run_008, cseréld a start_date-et "2024-05-01"-re.
+start_date: "2024-07-29"
+end_date: "2026-09-07"
+
+objective: annualized_return_pct
+
+grid:
+  max_cash_ratio: [0.10]
+  llm_ratio: [0.25]
+  max_deferral_cycles: [2]

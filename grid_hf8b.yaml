@@ -1,0 +1,39 @@
+# Paraméter-rács (grid) az LLM-időzítés paramétereinek feltérképezéséhez.
+# Futtatás: ./scripts/run_grid.sh   (ld. docs a futtatáshoz)
+#
+# A rács a három paraméter KARTEZIÁNUS SZORZATA: a kombinációk száma =
+# a három lista hosszának szorzata. Minden kombinációra lefut a
+# Baseline + Szabályalapú + LLM profil, ugyanazokkal a paraméterekkel.
+
+# "local": lokális Ollama (llama3-8b-sim) | "hf8b": Llama-3.1-8B-Instruct a
+# Hugging Face routeren (DeepInfra) | "cloud": a .env-ben beállított végpont.
+backend: hf8b
+
+# Az időszak kezdete a Llama 3.1 kiadása (2024-07-23) utáni első hétfő.
+start_date: "2024-07-29"
+end_date: "2026-09-07"
+
+# Melyik LLM-mutató szerint rangsoroljon az összegző fájl.
+# Lehetséges: sharpe_ratio | sortino_ratio | calmar_ratio |
+#             annualized_return_pct | total_return_pct | timing_alpha_pct
+objective: sharpe_ratio
+
+grid:
+  # A portfólió értékének legfeljebb ekkora hányada lehet készpénzben
+  # (null = nincs limit). A limit feletti rész kényszerből befektetésre kerül.
+  max_cash_ratio: [null, 0.10, 0.25]
+
+  # A heti keretnek az a hányada, amelyről az LLM dönt. A maradék
+  # automatikusan befektetésre kerül (mint a Baseline-nál).
+  # 0.0 = tiszta DCA (a baseline-nal azonos, felesleges futtatni).
+  llm_ratio: [0.25, 0.5, 1.0]
+
+  # Legfeljebb ennyi egymást követő hétig tartható vissza a diszkrecionális
+  # összeg (null = nincs korlát).
+  max_deferral_cycles: [2, 4, 12]
+
+# Finomabb, de ~2,4-szer nagyobb rács (64 kombináció) – csak ha az első
+# körből már tudod, melyik tartomány érdekes:
+#   max_cash_ratio:      [null, 0.10, 0.25, 0.40]
+#   llm_ratio:           [0.25, 0.5, 0.75, 1.0]
+#   max_deferral_cycles: [2, 4, 8, 12]

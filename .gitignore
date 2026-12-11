@@ -15,3 +15,18 @@ __pycache__/
 
 # --- macOS ---
 .DS_Store
+
+# --- Szimulációs kimenetek (regenerálhatók: python main.py) ---
+*_results.csv
+Osszehasonlito_tablazat.csv
+Portfolioertek_alakulasa.png
+Szimulacio_Reszletek.html
+run_config_log.json
+runs/
+
+# --- Hírbeszerzési cache (regenerálható: python scripts/prepare_news.py) ---
+# Nagy, és GCP-számlázás terhén készül; nem kerül verziókezelésbe.
+data/news/
+
+# --- Helyi Llama-3 tokenizer.json (licenc miatt nem kerül verziókezelésbe) ---
+tokenizer.json

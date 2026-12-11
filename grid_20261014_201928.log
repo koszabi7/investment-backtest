@@ -1,0 +1,4 @@
+=== indítás #1: 2026 okt. 14 Sze 20:19:28 CEST ===
+Kész: 0/27 | hátra: 27 (indítás)
+/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/lib/python3.14/multiprocessing/resource_tracker.py:475: UserWarning: resource_tracker: There appear to be 1 leaked semaphore objects to clean up at shutdown: {'/mp-5zp8wes7'}
+  warnings.warn(

@@ -18,11 +18,39 @@ numpy>=1.24
 # --- Pénzügyi adatok ---
 yfinance>=0.2.40
 
-# --- Validáció (strukturált LLM kimenet) ---
+# --- HTTP-kliens (Wayback Machine CDX/pillanatkép-letöltés) ---
+requests>=2.31
+
+# --- Validáció (strukturált LLM kimenet, hírbeszerzési konfiguráció) ---
 pydantic>=2.0
 
-# --- AI interfész (OpenAI SDK, base_url átírásával Groq/OpenRouter-hez is) ---
-openai>=1.30
+# --- Hírbeszerzési előkészítő (scripts/prepare_news.py) ---
+# YAML config.yaml beolvasása
+pyyaml>=6.0
+# Jelöltkiválasztás: GDELT 2.0 publikus BigQuery-adatbázis
+google-cloud-bigquery>=3.20
+# A jelölt-parquetek írásához/olvasásához (a BigQuery klienstől függetlenül)
+pyarrow>=15.0
+# Cikkszöveg-kinyerés (Wayback-pillanatkép/élő oldal HTML-jéből)
+trafilatura>=1.8
+# Helyi Llama-3 tokenizáló (tokenizer.json) a hírkeret-elosztáshoz;
+# hiányában szóalapú heurisztikus becslésre esik vissza (ld. news_tokenizer.py)
+tokenizers>=0.19
+
+# --- AI interfész (OpenAI SDK, base_url átírásával lokális Ollama vagy
+#     felhős, OpenAI-kompatibilis Llama-3-végpont, pl. Groq eléréséhez).
+#     A >=1.40 a strukturált kimenethez használt beta.chat.completions.parse
+#     miatt szükséges. ---
+openai>=1.40
 
 # --- Környezeti változók (.env kezelése) ---
 python-dotenv>=1.0
+
+# --- Összehasonlító grafikon ---
+matplotlib>=3.7
+
+# --- Élő folyamatjelző a futás közben (ciklus- és LLM-hívás-számláló) ---
+tqdm>=4.66
+
+# --- Tesztek (ld. tests/) ---
+pytest>=8.0

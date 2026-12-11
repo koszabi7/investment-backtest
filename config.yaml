@@ -1,0 +1,116 @@
+# TDK Investment Simulation – hírbeszerzési (news) konfiguráció.
+#
+# Ez a fájl KIZÁRÓLAG a hírbeszerzési előkészítő pipeline paramétereit
+# tartalmazza (ld. scripts/prepare_news.py, news_*.py modulok). A szimuláció
+# egyéb, LLM/portfólió/időzítés paraméterei a config.py-ban maradnak (típusos
+# Python konfiguráció) – ez a fájl azért különálló, mert a hírbeszerzés más
+# függőségeket igényel (google-cloud-bigquery, trafilatura, tokenizers), és
+# önálló, előre lefuttatandó lépés, nem a szimuláció része.
+#
+# A GCP projekt-ID a .env-ből jön (GCP_PROJECT_ID), NEM ebből a fájlból.
+#
+# Minden érték felülírható; a lenti értékek csak alapértelmezések.
+
+news:
+  # --- BigQuery jelöltkiválasztás (gdelt-bq.gdeltv2.*_partitioned) ---
+  candidates_per_week: 30
+  # A legmagasabb volumenű (leggyakrabban említett) dokumentumok jellemzően
+  # épp a legszélesebben szindikált hírek, amelyek a cím/URL szerinti dedup
+  # UTÁN kevés egyedi történetre esnek össze (élő teszten: 30 SQL-sor -> 3
+  # egyedi jelölt). A SQL ezért candidates_per_week * ennyi sort kér le
+  # (dedup előtt), és csak a dedupolt eredmény csonkolódik candidates_per_week-re.
+  candidate_overfetch_multiplier: 15
+  # A GDELT GKG egy dokumentumot sok, egymástól független témával címkéz meg
+  # (egy geopolitikai hír is kaphat "ECON_"-előtagú címkét, ha csak
+  # mellékesen említ pl. szankciókat/olajárat) – a puszta "ECON_" előtag
+  # ezért túl sok, valójában nem gazdasági hírt is beengedett. Az alábbi
+  # lista valós GDELT GKG témakódokból lett összeállítva (élő BigQuery-
+  # lekérdezéssel ellenőrizve), és pénzügyi/gazdasági újságírásra jellemző
+  # témákra szűkíti a jelöltkört (HARD szűrő: csak ezek valamelyikét
+  # tartalmazó dokumentum kerül be egyáltalán a jelöltek közé).
+  econ_theme_prefixes:
+    - "ECON_STOCKMARKET"
+    - "ECON_EARNINGSREPORT"
+    - "ECON_IPO"
+    - "ECON_INTEREST_RATES"
+    - "ECON_CURRENCY_EXCHANGE_RATE"
+    - "ECON_CENTRALBANK"
+    - "ECON_INFLATION"
+    - "ECON_DEFLATION"
+    - "ECON_BANKRUPTCY"
+    - "ECON_MONOPOLY"
+    - "ECON_TRADE_DISPUTE"
+    - "ECON_SOVEREIGN_DEBT"
+    - "ECON_DEBT"
+    - "ECON_BUDGET_DEFICIT"
+    - "ECON_FREETRADE"
+    - "ECON_EMERGINGECON"
+    - "ECON_FOREIGNINVEST"
+    - "ECON_HOUSING_PRICES"
+    - "ECON_OILPRICE"
+    - "ECON_GOLDPRICE"
+    # A "WB_332_CAPITAL_MARKETS" (World Bank taxonómia) szándékosan KIMARADT:
+    # élő teszten kiderült, hogy hosszú politikai/szabályozási elemzések is
+    # megkapják, nem csak valódi tőkepiaci hírek – emiatt irreleváns
+    # geopolitikai tartalmat is beengedett.
+  # A fenti gazdasági halmazon BELÜL kifejezetten a részvénypiacot érintő
+  # témák: ezek nem szűrőként, hanem RANGSOROLÁSI ELSŐBBSÉGKÉNT működnek
+  # (a lekérdezés "ORDER BY is_market DESC, volume DESC" szerint rendez) –
+  # tehát "gazdasági hír, azon belül lehetőleg részvénypiaci".
+  market_theme_prefixes:
+    - "ECON_STOCKMARKET"
+    - "ECON_EARNINGSREPORT"
+    - "ECON_IPO"
+  # A GDELT GKG hosszú, mindenre kiterjedő dokumentumokat (pl. napi
+  # geopolitikai helyzetjelentéseket) akár 1000+ témával is megjelöl; egy
+  # ilyen dokumentum a témái között VÉLETLENSZERŰEN egy gazdasági/piaci
+  # témát is tartalmazhat anélkül, hogy valójában arról szólna. Ez a
+  # küszöb kizárja az ennél több témával megjelölt dokumentumokat (valós,
+  # fókuszált piaci hírek jellemzően 2-90 témával rendelkeznek, élő
+  # BigQuery-mintán ellenőrizve; a p75 ~88 volt az ECON_STOCKMARKET-tagelt
+  # dokumentumok mintáján).
+  max_document_theme_count: 90
+  domain_blocklist:
+    - "prnewswire.com"
+    - "businesswire.com"
+    - "globenewswire.com"
+    - "accesswire.com"
+    - "einpresswire.com"
+  # "mentions_table"       – eseményenkénti említésszám az EventMentions táblából
+  # "events_num_articles"  – Events.NumArticles mező
+  # "events_num_mentions"  – Events.NumMentions mező
+  volume_metric: "mentions_table"
+  max_bytes_per_query: 5000000000 # 5 GB / lekérdezés
+  bigquery_location: "US"
+
+  # --- Szövegletöltés (Wayback Machine / élő oldal + trafilatura) ---
+  articles_per_week: 10
+  min_article_words: 150
+  text_source_order:
+    - "wayback"
+    - "live"
+  max_concurrency: 2
+  wayback_min_interval_s: 1.5
+  domain_min_interval_s: 2.0
+  max_retries: 5
+  request_timeout_s: 20
+  user_agent: "TDK-Investment-Sim-NewsBot/1.0 (kutatási célú, nem kereskedelmi)"
+
+  # --- Heti ablak ---
+  # A hét = a döntési időpont előtti N nap, UTC.
+  window_days: 7
+
+  # --- Tokenkeret (az Elemző promptjához, ld. news_budget.py) ---
+  reserved_output_tokens: 700
+  safety_margin: 200
+  # Helyi tokenizer.json elérési útja (Llama-3 kompatibilis); null esetén a
+  # szóalapú heurisztikus becslés lép életbe (ld. fallback_tokens_per_word).
+  tokenizer_path: null
+  fallback_tokens_per_word: 1.35
+  # Heurisztikus mód esetén a safety_margin ennyiszeresére nő.
+  fallback_safety_margin_multiplier: 2.0
+
+  # --- Tárolás ---
+  # A jelöltek: <cache_dir>/candidates/<ISO-hét>.parquet
+  # A cikkek:   <cache_dir>/articles/<ISO-hét>.jsonl
+  cache_dir: "data/news"
